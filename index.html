@@ -14542,7 +14542,12 @@
         if (sessionSel && typeof KANJI_SESSIONS !== 'undefined') {
           const curS = sessionSel.value || '1';
           sessionSel.innerHTML = `<option value="all">Tất cả ${KANJI_SESSIONS.length} buổi (${RAW_DATA.kanji.length} chữ)</option>` +
-            KANJI_SESSIONS.map(s => `<option value="${s.s}">Buổi ${s.s} · Chương ${s.ch} (${s.k.length} chữ)</option>`).join('');
+            KANJI_SESSIONS.map(s => {
+              const tObj = RAW_DATA.topics.find(t => Number(t.id) === Number(s.ch));
+              const cleanName = (tObj ? tObj.name : `Chương ${s.ch}`).replace(/^\d+\.\s*/, '').trim();
+              const tiet = ((s.s - 1) % 2) + 1;
+              return `<option value="${s.s}">Buổi ${s.s} · ${s.ch}. ${esc(cleanName)} (Tiết ${tiet})</option>`;
+            }).join('');
           sessionSel.value = [...sessionSel.options].some(o => o.value === curS) ? curS : '1';
         }
         if (sttFrom) sttFrom.max = String(RAW_DATA.kanji.length);
@@ -15289,6 +15294,36 @@
 
       function getTopicPdfMeta(list) {
         const sc = scopeSel ? scopeSel.value : 'filtered';
+        if (sc === 'session' && typeof KANJI_SESSION_MAP !== 'undefined') {
+          const sv = sessionSel ? sessionSel.value : 'all';
+          const firstId = list[0] ? list[0].id : 1;
+          const lastId = list[list.length - 1] ? list[list.length - 1].id : firstId;
+          if (sv === 'all') {
+            return {
+              isTopicMode: true,
+              isAllTopics: false,
+              isAllSessions: true,
+              headerTopic: `Tổng hợp ${KANJI_SESSIONS.length} Buổi học Kanji N2`,
+              bannerTitle: `TỔNG HỢP KANJI N2 · ${KANJI_SESSIONS.length} BUỔI HỌC`,
+              bannerSub: `Bảng tập viết Kanji N2 · ${list.length} chữ (#${firstId}–#${lastId})`
+            };
+          }
+          const sObj = KANJI_SESSION_MAP[Number(sv)];
+          const chNum = sObj ? sObj.ch : 1;
+          const tiet = sObj ? (((sObj.s - 1) % 2) + 1) : 1;
+          const tObj = RAW_DATA.topics.find(t => Number(t.id) === Number(chNum));
+          const cleanName = (tObj ? tObj.name : `Chương ${chNum}`).replace(/^\d+\.\s*/, '').trim();
+          const titleUpper = `${chNum}. ${cleanName.toUpperCase()} (Tiết ${tiet})`;
+          const headerLbl = `${chNum}. ${cleanName} (Tiết ${tiet})`;
+          return {
+            isTopicMode: true,
+            isAllTopics: false,
+            isAllSessions: false,
+            headerTopic: headerLbl,
+            bannerTitle: titleUpper,
+            bannerSub: `Buổi ${sObj ? sObj.s : sv} · Bảng tập viết Kanji N2 · ${list.length} chữ (#${firstId}–#${lastId})`
+          };
+        }
         if (sc !== 'topic') return { isTopicMode: false, headerTopic: '', bannerTitle: '', bannerSub: '' };
         const tv = topicSel ? topicSel.value : 'all';
         if (tv === 'all') {
@@ -15402,7 +15437,16 @@
         let headerTopicTitle = `Bảng tập viết Kanji N2 (#${firstId}–#${lastId})`;
         if (topicMeta.isTopicMode) {
           let pageTopicLabel = topicMeta.headerTopic;
-          if (topicMeta.isAllTopics && pageItems[0]) {
+          if (topicMeta.isAllSessions && pageItems[0] && typeof KANJI_TO_SESSION !== 'undefined') {
+            const sNum = KANJI_TO_SESSION[pageItems[0].k.k];
+            const sObj = KANJI_SESSION_MAP[sNum];
+            if (sObj) {
+              const tObj = RAW_DATA.topics.find(t => Number(t.id) === Number(sObj.ch));
+              const cleanName = (tObj ? tObj.name : `Chương ${sObj.ch}`).replace(/^\d+\.\s*/, '').trim();
+              const tiet = ((sObj.s - 1) % 2) + 1;
+              pageTopicLabel = `${sObj.ch}. ${cleanName} (Tiết ${tiet})`;
+            }
+          } else if (topicMeta.isAllTopics && pageItems[0]) {
             const tObj = RAW_DATA.topics.find(t => t.id === pageItems[0].k.t);
             if (tObj) pageTopicLabel = `Chủ đề ${tObj.id}: ${tObj.name.replace(/^\d+\.\s*/, '').trim()}`;
           }
