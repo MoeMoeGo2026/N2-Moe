@@ -3223,12 +3223,17 @@
         <div class="flex flex-wrap items-center gap-2.5">
           <select id="kpdf-scope" class="text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-indigoJp focus:outline-none">
             <option value="topic" selected>Chọn theo Chủ đề</option>
+            <option value="session">Chọn theo Buổi học (20 buổi)</option>
             <option value="filtered">Danh sách đang lọc hiện tại</option>
             <option value="stt">Chọn theo khoảng STT</option>
           </select>
 
           <select id="kpdf-topic-select" class="hidden text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-semibold text-slate-700 focus:outline-none max-w-[240px]">
             <option value="all">Tất cả 10 chủ đề (200 chữ)</option>
+          </select>
+
+          <select id="kpdf-session-select" class="hidden text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-semibold text-slate-700 focus:outline-none max-w-[260px]">
+            <option value="all">Tất cả 20 buổi (200 chữ)</option>
           </select>
 
           <div id="kpdf-stt-wrap" class="hidden inline-flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1 text-xs sm:text-sm">
@@ -3331,12 +3336,17 @@
         <div class="flex flex-wrap items-center gap-2.5">
           <select id="vpdf-scope" class="text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-indigoJp focus:outline-none">
             <option value="pos" selected>Chọn theo Chủ đề (Từ loại)</option>
+            <option value="session">Chọn theo Buổi học (18 buổi)</option>
             <option value="filtered">Danh sách đang lọc hiện tại</option>
             <option value="stt">Chọn theo khoảng STT</option>
           </select>
 
           <select id="vpdf-pos-select" class="text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-semibold text-slate-700 focus:outline-none max-w-[270px]">
             <option value="all">Tất cả 9 từ loại (615 từ)</option>
+          </select>
+
+          <select id="vpdf-session-select" class="hidden text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-semibold text-slate-700 focus:outline-none max-w-[280px]">
+            <option value="all">Tất cả 18 buổi (615 từ)</option>
           </select>
 
           <div id="vpdf-stt-wrap" class="hidden inline-flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1 text-xs sm:text-sm">
@@ -14364,6 +14374,7 @@
       const btnClose = document.getElementById('btn-close-kanji-pdf');
       const scopeSel = document.getElementById('kpdf-scope');
       const topicSel = document.getElementById('kpdf-topic-select');
+      const sessionSel = document.getElementById('kpdf-session-select');
       const sttWrap = document.getElementById('kpdf-stt-wrap');
       const sttFrom = document.getElementById('kpdf-stt-from');
       const sttTo = document.getElementById('kpdf-stt-to');
@@ -14506,6 +14517,11 @@
         if (sc === 'stt' && list.length) {
           return `MoeMoeGO_Kanji_N2_STT_${list[0].id}-${list[list.length - 1].id}${suffix}.pdf`;
         }
+        if (sc === 'session') {
+          const sv = sessionSel ? sessionSel.value : 'all';
+          if (sv === 'all') return `MoeMoeGO_Kanji_N2_All_${list.length}chu${suffix}.pdf`;
+          return `MoeMoeGO_Kanji_N2_Buoi_${sv}${suffix}.pdf`;
+        }
         if (sc === 'topic') {
           const tv = topicSel ? topicSel.value : 'all';
           if (tv === 'all') return `MoeMoeGO_Kanji_N2_All_${list.length}chu${suffix}.pdf`;
@@ -14523,6 +14539,12 @@
             return `<option value="${t.id}">${esc(t.name)} (${cnt} chữ)</option>`;
           }).join('');
         topicSel.value = cur;
+        if (sessionSel && typeof KANJI_SESSIONS !== 'undefined') {
+          const curS = sessionSel.value || '1';
+          sessionSel.innerHTML = `<option value="all">Tất cả ${KANJI_SESSIONS.length} buổi (${RAW_DATA.kanji.length} chữ)</option>` +
+            KANJI_SESSIONS.map(s => `<option value="${s.s}">Buổi ${s.s} · Chương ${s.ch} (${s.k.length} chữ)</option>`).join('');
+          sessionSel.value = [...sessionSel.options].some(o => o.value === curS) ? curS : '1';
+        }
         if (sttFrom) sttFrom.max = String(RAW_DATA.kanji.length);
         if (sttTo) sttTo.max = String(RAW_DATA.kanji.length);
       }
@@ -14531,6 +14553,13 @@
         const sc = scopeSel ? scopeSel.value : 'filtered';
         if (sc === 'filtered') {
           return (state.filteredKanji && state.filteredKanji.length) ? state.filteredKanji.slice() : RAW_DATA.kanji.slice();
+        }
+        if (sc === 'session' && typeof KANJI_TO_SESSION !== 'undefined') {
+          const sv = sessionSel ? sessionSel.value : 'all';
+          const list = (sv === 'all')
+            ? RAW_DATA.kanji.slice()
+            : RAW_DATA.kanji.filter(k => String(KANJI_TO_SESSION[k.k]) === String(sv));
+          return list.sort((a, b) => (KANJI_SESSION_ORDER[a.k] ?? 9999) - (KANJI_SESSION_ORDER[b.k] ?? 9999));
         }
         if (sc === 'topic') {
           const tv = topicSel ? topicSel.value : 'all';
@@ -14551,6 +14580,7 @@
       function syncScopeInputs() {
         const sc = scopeSel ? scopeSel.value : 'filtered';
         if (topicSel) topicSel.classList.toggle('hidden', sc !== 'topic');
+        if (sessionSel) sessionSel.classList.toggle('hidden', sc !== 'session');
         if (sttWrap) sttWrap.classList.toggle('hidden', sc !== 'stt');
         updateCountBadge();
       }
@@ -15574,10 +15604,17 @@
       btnOpen.addEventListener('click', () => {
         populatePdfTopics();
         if (!pdfModalInitialized) {
-          if (scopeSel) scopeSel.value = 'topic';
-          if (topicSel) {
-            const activeTopic = (state.selectedTopics && state.selectedTopics.size === 1) ? String([...state.selectedTopics][0]) : (RAW_DATA.topics[0] ? String(RAW_DATA.topics[0].id) : 'all');
-            topicSel.value = activeTopic;
+          if (state.pickerMode && state.pickerMode.present === 'session') {
+            if (scopeSel) scopeSel.value = 'session';
+            if (sessionSel) {
+              sessionSel.value = (state.selectedSessions && state.selectedSessions.size === 1) ? String([...state.selectedSessions][0]) : '1';
+            }
+          } else {
+            if (scopeSel) scopeSel.value = 'topic';
+            if (topicSel) {
+              const activeTopic = (state.selectedTopics && state.selectedTopics.size === 1) ? String([...state.selectedTopics][0]) : (RAW_DATA.topics[0] ? String(RAW_DATA.topics[0].id) : 'all');
+              topicSel.value = activeTopic;
+            }
           }
           pdfModalInitialized = true;
         }
@@ -15594,6 +15631,7 @@
       if (btnCancel) btnCancel.addEventListener('click', () => { kpdfCancelRequested = true; });
       if (scopeSel) scopeSel.addEventListener('change', () => { syncScopeInputs(); renderPdfPreview(true); });
       if (topicSel) topicSel.addEventListener('change', () => { updateCountBadge(); renderPdfPreview(true); });
+      if (sessionSel) sessionSel.addEventListener('change', () => { updateCountBadge(); renderPdfPreview(true); });
       if (sttFrom) sttFrom.addEventListener('change', () => { updateCountBadge(); renderPdfPreview(true); });
       if (sttTo) sttTo.addEventListener('change', () => { updateCountBadge(); renderPdfPreview(true); });
       function syncHideInfoState() {
@@ -15687,6 +15725,7 @@
       const btnClose = document.getElementById('btn-close-vocab-pdf');
       const scopeSel = document.getElementById('vpdf-scope');
       const posSel = document.getElementById('vpdf-pos-select');
+      const sessionSel = document.getElementById('vpdf-session-select');
       const sttWrap = document.getElementById('vpdf-stt-wrap');
       const sttFrom = document.getElementById('vpdf-stt-from');
       const sttTo = document.getElementById('vpdf-stt-to');
@@ -15819,16 +15858,33 @@
         if (prev && [...posSel.options].some(o => o.value === prev)) {
           posSel.value = prev;
         }
+        if (sessionSel && typeof VOCAB_SESSIONS !== 'undefined') {
+          const prevS = sessionSel.value || '1';
+          const sOpts = [`<option value="all">Tất cả ${VOCAB_SESSIONS.length} buổi (${VOCAB_ITEMS.length} từ)</option>`];
+          VOCAB_SESSIONS.forEach(s => {
+            const cnt = s.to - s.from + 1;
+            sOpts.push(`<option value="${s.s}">Buổi ${s.s} · ${esc(s.pos)} (${cnt} từ · #${s.from}–${s.to})</option>`);
+          });
+          sessionSel.innerHTML = sOpts.join('');
+          sessionSel.value = [...sessionSel.options].some(o => o.value === prevS) ? prevS : '1';
+        }
       }
 
       function syncVpdfScopeInputs() {
         const sc = scopeSel ? scopeSel.value : 'pos';
         if (posSel) posSel.classList.toggle('hidden', sc !== 'pos');
+        if (sessionSel) sessionSel.classList.toggle('hidden', sc !== 'session');
         if (sttWrap) sttWrap.classList.toggle('hidden', sc !== 'stt');
       }
 
       function getSelectedPdfVocab() {
         const sc = scopeSel ? scopeSel.value : 'pos';
+        if (sc === 'session' && typeof VOCAB_SESSION_MAP !== 'undefined') {
+          const val = sessionSel ? sessionSel.value : 'all';
+          if (!val || val === 'all') return VOCAB_ITEMS.slice();
+          const sObj = VOCAB_SESSION_MAP[Number(val)];
+          return sObj ? VOCAB_ITEMS.filter(it => it.id >= sObj.from && it.id <= sObj.to) : VOCAB_ITEMS.slice();
+        }
         if (sc === 'pos') {
           const val = posSel ? posSel.value : 'all';
           if (!val || val === 'all') return VOCAB_ITEMS.slice();
@@ -15848,6 +15904,22 @@
         const sc = scopeSel ? scopeSel.value : 'pos';
         const firstId = list.length ? list[0].id : 1;
         const lastId = list.length ? list[list.length - 1].id : firstId;
+        if (sc === 'session' && typeof VOCAB_SESSION_MAP !== 'undefined') {
+          const val = sessionSel ? sessionSel.value : 'all';
+          const sObj = val && val !== 'all' ? VOCAB_SESSION_MAP[Number(val)] : null;
+          if (sObj) {
+            return {
+              lessonLabel: '',
+              boxLabel: `BUỔI ${sObj.s}: ${sObj.pos} (${firstId}-${lastId})`,
+              fileSlug: `Buoi${sObj.s}_${firstId}-${lastId}`
+            };
+          }
+          return {
+            lessonLabel: '',
+            boxLabel: `Tất cả 18 buổi (${firstId}-${lastId})`,
+            fileSlug: `TatCa_18Buoi_${firstId}-${lastId}`
+          };
+        }
         if (sc === 'pos') {
           const val = posSel ? posSel.value : 'all';
           if (val && val !== 'all') {
@@ -17019,12 +17091,19 @@
       btnOpen.addEventListener('click', () => {
         populatePosOptions();
         if (!vpdfInitialized) {
-          if (scopeSel) scopeSel.value = 'pos';
-          if (posSel) {
-            const activePos = (vState.selectedPos && vState.selectedPos.size === 1)
-              ? [...vState.selectedPos][0]
-              : (VOCAB_POS_LIST[0] || 'all');
-            posSel.value = activePos;
+          if (vState.scopeMode === 'session') {
+            if (scopeSel) scopeSel.value = 'session';
+            if (sessionSel) {
+              sessionSel.value = (vState.selectedSessions && vState.selectedSessions.size === 1) ? String([...vState.selectedSessions][0]) : '1';
+            }
+          } else {
+            if (scopeSel) scopeSel.value = 'pos';
+            if (posSel) {
+              const activePos = (vState.selectedPos && vState.selectedPos.size === 1)
+                ? [...vState.selectedPos][0]
+                : (VOCAB_POS_LIST[0] || 'all');
+              posSel.value = activePos;
+            }
           }
           vpdfInitialized = true;
         }
@@ -17040,6 +17119,7 @@
       if (btnCancel) btnCancel.addEventListener('click', () => { vpdfCancelRequested = true; });
       if (scopeSel) scopeSel.addEventListener('change', () => { syncVpdfScopeInputs(); renderVocabPdfPreview(true); });
       if (posSel) posSel.addEventListener('change', () => renderVocabPdfPreview(true));
+      if (sessionSel) sessionSel.addEventListener('change', () => renderVocabPdfPreview(true));
       if (sttFrom) sttFrom.addEventListener('change', () => renderVocabPdfPreview(true));
       if (sttTo) sttTo.addEventListener('change', () => renderVocabPdfPreview(true));
       if (optHideInfo) optHideInfo.addEventListener('change', () => { syncVpdfHideInfoState(); renderVocabPdfPreview(true); });
